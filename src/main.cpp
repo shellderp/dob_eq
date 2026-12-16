@@ -57,8 +57,9 @@ bool buttonPressed() {
 }
 
 void setup() {
-    pinMode(ENABLE_PIN, OUTPUT);
+    // Preload the active-low enable pin so the driver stays off during setup.
     digitalWrite(ENABLE_PIN, HIGH);
+    pinMode(ENABLE_PIN, OUTPUT);
     pinMode(BUTTON_PIN, INPUT_PULLUP);
 
     motor.setMaxSpeed(5000);
@@ -69,9 +70,9 @@ void setup() {
 void loop() {
     if (buttonPressed()) {
         cycleIndex = (cycleIndex + 1) % CYCLE_LENGTH;
-        const float speed = SPEED_CYCLE[cycleIndex];
-        motor.setSpeed(speed);
-        digitalWrite(ENABLE_PIN, speed == 0.0f ? HIGH : LOW);
+        // Keep the TMC2209 enabled at zero speed so it can hold position.
+        digitalWrite(ENABLE_PIN, LOW);
+        motor.setSpeed(SPEED_CYCLE[cycleIndex]);
     }
 
     motor.runSpeed();
