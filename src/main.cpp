@@ -4,6 +4,7 @@ constexpr int STEP_PIN = 18;
 constexpr int DIR_PIN = 19;
 constexpr int ENABLE_PIN = 21;
 constexpr int BUTTON_PIN = 0; // Built-in BOOT button
+constexpr unsigned long DEBOUNCE_MS = 30;
 
 constexpr int FULL_STEPS = 200;
 constexpr int MICROSTEPS = 64;
@@ -26,32 +27,51 @@ constexpr float REWIND_SPEED =
     -REWIND_RPM * FULL_STEPS * MICROSTEPS
     / 60.0f * DIRECTION;
 
+constexpr float SPEED_CYCLE[] = {0.0f, TRACKING_SPEED, 0.0f, REWIND_SPEED};
+constexpr size_t CYCLE_LENGTH = sizeof(SPEED_CYCLE) / sizeof(SPEED_CYCLE[0]);
+size_t cycleIndex = 0;
+
 AccelStepper motor(
     AccelStepper::DRIVER,
     STEP_PIN,
     DIR_PIN
 );
 
-void setup() {
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
+bool buttonPressed() {
+    const bool pressed = digitalRead(BUTTON_PIN) == LOW;
+    const unsigned long now = millis();
+    static bool lastReading = pressed;
+    static bool stablePressed = pressed;
+    static unsigned long changedAt = 0;
 
+    if (pressed != lastReading) {
+        lastReading = pressed;
+        changedAt = now;
+    }
+
+    if (pressed != stablePressed && now - changedAt >= DEBOUNCE_MS) {
+        stablePressed = pressed;
+        return pressed;
+    }
+    return false;
+}
+
+void setup() {
     pinMode(ENABLE_PIN, OUTPUT);
     digitalWrite(ENABLE_PIN, HIGH);
+    pinMode(BUTTON_PIN, INPUT_PULLUP);
 
     motor.setMaxSpeed(5000);
     motor.setMinPulseWidth(3);
-    motor.setSpeed(TRACKING_SPEED);
-
-    digitalWrite(ENABLE_PIN, LOW);
+    motor.setSpeed(SPEED_CYCLE[cycleIndex]);
 }
 
 void loop() {
-    bool rewinding = digitalRead(BUTTON_PIN) == LOW;
-
-    if (rewinding) {
-        motor.setSpeed(REWIND_SPEED);
-    } else {
-        motor.setSpeed(TRACKING_SPEED);
+    if (buttonPressed()) {
+        cycleIndex = (cycleIndex + 1) % CYCLE_LENGTH;
+        const float speed = SPEED_CYCLE[cycleIndex];
+        motor.setSpeed(speed);
+        digitalWrite(ENABLE_PIN, speed == 0.0f ? HIGH : LOW);
     }
 
     motor.runSpeed();
