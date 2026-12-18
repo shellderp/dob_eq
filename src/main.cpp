@@ -3,7 +3,8 @@
 constexpr int STEP_PIN = 18;
 constexpr int DIR_PIN = 19;
 constexpr int ENABLE_PIN = 21;
-constexpr int BUTTON_PIN = 0; // Built-in BOOT button
+constexpr int BOOT_BUTTON_PIN = 0; // Built-in button to GND
+constexpr int EXTERNAL_BUTTON_PIN = 5; // Normally open button to GND
 #ifdef LED_BUILTIN
 constexpr int LED_PIN = LED_BUILTIN;
 #else
@@ -56,7 +57,9 @@ AccelStepper motor(
 );
 
 bool buttonPressed(unsigned long now) {
-    const bool pressed = digitalRead(BUTTON_PIN) == LOW;
+    // Treat overlapping presses as one action until both buttons are released.
+    const bool pressed = digitalRead(BOOT_BUTTON_PIN) == LOW ||
+                         digitalRead(EXTERNAL_BUTTON_PIN) == LOW;
     static bool lastReading = pressed;
     static bool stablePressed = pressed;
     static unsigned long changedAt = 0;
@@ -88,7 +91,8 @@ void setup() {
     // Preload the active-low enable pin so the driver stays off during setup.
     digitalWrite(ENABLE_PIN, HIGH);
     pinMode(ENABLE_PIN, OUTPUT);
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
+    pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
+    pinMode(EXTERNAL_BUTTON_PIN, INPUT_PULLUP);
     pinMode(LED_PIN, OUTPUT);
     digitalWrite(LED_PIN, LOW);
 
